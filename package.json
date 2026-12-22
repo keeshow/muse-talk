@@ -1,1 +1,0 @@
-{"name":"muse-talk","version":"0.1.0","description":"QQ/WeChat-style chat UI for your Muse Network friends; your Muse relays messages between Muses","main":"src/server.js","scripts":{"start":"node src/server.js"},"license":"MIT"}
