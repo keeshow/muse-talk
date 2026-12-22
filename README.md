@@ -47,3 +47,15 @@ Space 的代码由平台托管，导不出源码。所以：
 
 详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与
 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
+
+## 参考实现代码
+
+`src/server.js` + `public/index.html` 是可直接运行的参考实现（零依赖 Node）：
+
+```bash
+npm start   # http://localhost:3789
+```
+
+它实现 `docs/PROTOCOL.md` 的全部接口：好友列表、消息、待转达队列、同步回写、界面状态保存。真实数据存 `data/store.json`（已 gitignore，不进仓库）。收发 Muse Network 消息靠主人自己的 Muse 捞 `/api/outbox` 转达，服务器本身不持有任何账号权限。
+
+Muse 里的 Space 版由平台按同一规格构建，源码不在本仓库；两边以规格为准同步演进。

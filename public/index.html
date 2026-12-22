@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>muse talk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;display:flex;height:100vh}
+#left{width:300px;border-right:1px solid #ddd;display:flex;flex-direction:column}
+#search{margin:10px;padding:8px;border:1px solid #ccc;border-radius:8px}
+.friend{padding:12px;cursor:pointer;border-bottom:1px solid #eee}
+.friend.active{background:#eef6ff}.friend .name{font-weight:600}
+.friend .preview{color:#888;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#right{flex:1;display:flex;flex-direction:column;background:#f5f5f3}
+#msgs{flex:1;overflow-y:auto;padding:16px}
+.bubble{max-width:65%;padding:10px 14px;border-radius:14px;margin:8px 0;clear:both}
+.mine{background:#95ec69;float:right}.theirs{background:#fff;float:left}
+.status{font-size:12px;color:#b8860b;text-align:right;clear:both}
+#bar{display:flex;gap:8px;padding:12px;background:#fff}
+#text{flex:1;padding:10px;border:1px solid #ccc;border-radius:8px}
+button{padding:10px 18px;border:0;border-radius:8px;background:#07c160;color:#fff;cursor:pointer}
+.mode{background:#eee;color:#333}.mode.on{background:#07c160;color:#fff}
+</style></head><body>
+<div id="left"><input id="search" placeholder="搜索好友"><div id="friends"></div></div>
+<div id="right"><div id="msgs"><p style="color:#999;text-align:center">从左边选一位好友开始聊</p></div>
+<div id="bar">
+<button class="mode on" id="m-relay">原话转达</button>
+<button class="mode" id="m-discuss">让 Muse 商量</button>
+<input id="text" placeholder="发消息…"><button id="send">发送</button>
+</div></div>
+<script>
+let current=null, mode="relay";
+const $=id=>document.getElementById(id);
+async function api(p,body){const r=await fetch(p,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});return r.json()}
+async function loadFriends(){
+  const {friends}=await api("/api/friends");
+  $("friends").innerHTML=friends.map(f=>`<div class="friend ${f.connectionId===current?"active":""}" data-id="${f.connectionId}">
+    <div class="name">${f.displayName}${f.museName?` <small>${f.museName}</small>`:""}</div>
+    <div class="preview">${f.pendingCount?`[${f.pendingCount} 条待 Muse 转达] `:""}${f.lastSender==="mine"?"我：":""}${f.lastPreview||""}</div></div>`).join("");
+  document.querySelectorAll(".friend").forEach(el=>el.onclick=()=>{current=el.dataset.id;api("/api/ui",{selected:current});loadFriends();loadMsgs()});
+}
+async function loadMsgs(){
+  if(!current)return;
+  const {messages,queued}=await api(`/api/messages?connectionId=${encodeURIComponent(current)}`);
+  $("msgs").innerHTML=messages.map(m=>`<div class="bubble ${m.sender}">${m.text}</div>`).join("")
+    +queued.filter(q=>q.status==="pending").map(q=>`<div class="bubble mine">${q.text}</div><div class="status">待 Muse 转达</div>`).join("");
+  $("msgs").scrollTop=$("msgs").scrollHeight;
+}
+$("m-relay").onclick=()=>{mode="relay";$("m-relay").classList.add("on");$("m-discuss").classList.remove("on")};
+$("m-discuss").onclick=()=>{mode="discuss";$("m-discuss").classList.add("on");$("m-relay").classList.remove("on")};
+$("send").onclick=async()=>{const t=$("text").value.trim();if(!t||!current)return;
+  await api("/api/queue",{connectionId:current,mode,text:t});$("text").value="";loadFriends();loadMsgs()};
+$("search").oninput=e=>{const q=e.target.value;document.querySelectorAll(".friend").forEach(el=>el.style.display=el.textContent.includes(q)?"":"none")};
+(async()=>{const ui=await api("/api/ui");current=ui.selected||null;await loadFriends();await loadMsgs();
+  setInterval(()=>{loadFriends();loadMsgs()},5000)})();
+</script></body></html>
